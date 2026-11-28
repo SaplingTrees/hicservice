@@ -1,0 +1,20 @@
+{
+    "experiment_name": "HiC_layout_comparison",
+    "frontend_url": "http://localhost:5173",
+
+    "dataset": {
+        "identifier": "Rosa",
+        "level": 1,
+        "start": 20,
+        "end": 40,
+        "balanced": false
+    },
+
+    "visualization": {
+        "layout": ["spring"],
+        "infer_distances": [true],
+        "freq_filter": [0.5],
+        "dist_filter": [1.0],
+        "close_weight": [2.0]
+    }
+}

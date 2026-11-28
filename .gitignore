@@ -6,5 +6,4 @@ __pycache__/
 groups.txt
 data/
 store/
-experiments/configs/
 experiments/results/

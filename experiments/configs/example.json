@@ -1,0 +1,20 @@
+{
+    "experiment_name": "Rosa_smoothing_comparison",
+    "frontend_url": "http://localhost:5173",
+
+    "dataset": {
+        "identifier": "Rosa",
+        "level": 0,
+        "start": 0,
+        "end": 169,
+        "balanced": true
+    },
+
+    "visualization": {
+        "layout": ["kamada"],
+        "infer_distances": [false],
+        "freq_filter": [0.0],
+        "dist_filter": [null],
+        "close_weight": [3.0, 2.0]
+    }
+}
