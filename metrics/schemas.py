@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Any
+from typing import Any, Optional
 
 
 class GraphNode(BaseModel):
@@ -32,16 +32,16 @@ class MetricResponse(BaseModel):
 class DatasetGraphRequest(BaseModel):
     identifier: str
     level: int
-    type: str
     start: int
     end: int
     balanced: bool
 
 
 class LayoutParameters(BaseModel):
+    layout: str = "kamada"
     infer_distances: bool = True
     freq_filter: float = 0.0
-    dist_filter: float = -1
+    dist_filter: Optional[float] = None
     close_weight: int = 3
 
 

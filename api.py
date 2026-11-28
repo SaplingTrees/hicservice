@@ -185,13 +185,10 @@ def create_api(app, settings: Settings, data_manager: DataManager, storage_manag
 
             positions, orig_distances = compute_graph_layout(
                 matrix,
-                request.dataset.type,
+                layout.layout,
                 infer_distances=layout.infer_distances,
                 freq_filter=layout.freq_filter,
-                dist_filter=(
-                    None if layout.dist_filter <= 0
-                    else layout.dist_filter
-                ),
+                dist_filter=layout.dist_filter,
                 mod_weight=layout.close_weight
             )
 

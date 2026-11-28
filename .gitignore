@@ -4,3 +4,7 @@ __pycache__/
 .venv
 .env
 groups.txt
+data/
+store/
+experiments/configs/
+experiments/results/

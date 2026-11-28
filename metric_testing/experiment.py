@@ -33,13 +33,10 @@ class Experiment:
 
         positions, orig_distances = compute_graph_layout(
             matrix,
-            self.dataset_request.type,
+            layout.layout,
             infer_distances=layout.infer_distances,
             freq_filter=layout.freq_filter,
-            dist_filter=(
-                None if layout.dist_filter <= 0
-                else layout.dist_filter
-            ),
+            dist_filter=layout.dist_filter,
             mod_weight=layout.close_weight
         )
 
@@ -54,44 +51,53 @@ class Experiment:
     def run_metric(self, metric, **parameters) -> MetricResponse:
         score = metric.evaluate(self.graph, **parameters)
         return MetricResponse(
-            metric=metric.name,
+            metric=metric.name + (f" ({parameters})" if parameters else ""),
             score=score,
         )
 
 TO_EVAL = [
-    (get_metric("crossing_edges"), {}),
-    (get_metric("rmse"), {}),
-    (get_metric("stress"), {
+    ("crossing_edges", {}),
+    ("rmse", {}),
+    ("stress", {
         "normalize": False,
         "weighting": "uniform",
         "selection": "edges"
     }),
-    (get_metric("stress"), {
+    ("stress", {
         "normalize": False,
         "weighting": "inverse_distance_squared",
         "selection": "edges"
     }),
-    (get_metric("stress"), {
+    ("stress", {
         "normalize": True,
         "weighting": "uniform",
         "selection": "edges"
     }),
-    (get_metric("stress"), {
+    ("stress", {
         "normalize": True,
         "weighting": "inverse_distance_squared",
         "selection": "edges"
     }),
-    (get_metric("pearson_cc"), {}),
-    (get_metric("spearman_cc"), {}),
+    ("pearson_cc", {}),
+    ("spearman_cc", {}),
 ]
 
-def run_experiment(dr, lr):
+def run_experiment(dr: DatasetGraphRequest, lr: LayoutParameters, metric_parameters: list[tuple[str, dict]] = TO_EVAL, print_results: bool = True):
     exp = Experiment(dr, lr)
 
-    print(f"Running experiment for dataset: {dr.identifier}, level: {dr.level}, start: {dr.start}, end: {dr.end}, balanced: {dr.balanced}, layout type: {dr.type}")
+    results = {}
+
+    print(f"Running experiment for dataset: {dr.identifier}, level: {dr.level}, start: {dr.start}, end: {dr.end}, balanced: {dr.balanced}, layout type: {lr.layout}")
     print(f"Layout parameters: infer_distances: {lr.infer_distances}, freq_filter: {lr.freq_filter}, dist_filter: {lr.dist_filter}, close_weight: {lr.close_weight}")
-    for metric, params in TO_EVAL:
-            pretty_print_metric_response(exp.run_metric(metric, **params))
+    for metric_name, params in metric_parameters:
+        res = exp.run_metric(get_metric(metric_name), **params)
+
+        if (print_results):
+            pretty_print_metric_response(res)
+
+        results[res.metric] = res.score
+
+    return results
 
 def run_experiment1():
     dataset_request = DatasetGraphRequest(
@@ -100,10 +106,10 @@ def run_experiment1():
         start=0,
         end=169,
         balanced=True,
-        type="kamada"
     )
 
     layout_parameters = LayoutParameters(
+        layout="kamada",
         infer_distances=False,
         freq_filter=0,
         dist_filter=-1,
@@ -119,10 +125,10 @@ def run_experiment2():
         start=0,
         end=169,
         balanced=True,
-        type="kamada"
     )
 
     layout_parameters = LayoutParameters(
+        layout="kamada",
         infer_distances=False,
         freq_filter=0,
         dist_filter=-1,
@@ -131,5 +137,6 @@ def run_experiment2():
 
     run_experiment(dataset_request, layout_parameters)
 
-run_experiment1()
-run_experiment2()
+def main():
+    run_experiment1()
+    run_experiment2()

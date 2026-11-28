@@ -10,4 +10,5 @@ pydot
 scipy<1.18
 scikit-learn
 iced
+playwright
 git+https://github.com/hiclib/pastis.git

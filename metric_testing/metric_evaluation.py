@@ -27,20 +27,21 @@ graphs = [
     SampleGraphs.get_sample_graph_3(),
 ]
 
-for idx, g in enumerate(graphs):
-    print("Evaluating sample graph", idx + 1, "with:")
-    for m in available_metrics():
-        try:
-            response = evaluate_custom_graph(MetricRequest(
-                metric=m,
-                graph=g,
-                parameters={
-                    "normalize" : True,
-                    "weighting" : "uniform",
-                    "selection" : "edges"
-                }
-            ))
-            pretty_print_metric_response(response)
+def main():
+    for idx, g in enumerate(graphs):
+        print("Evaluating sample graph", idx + 1, "with:")
+        for m in available_metrics():
+            try:
+                response = evaluate_custom_graph(MetricRequest(
+                    metric=m,
+                    graph=g,
+                    parameters={
+                        "normalize" : True,
+                        "weighting" : "uniform",
+                        "selection" : "edges"
+                    }
+                ))
+                pretty_print_metric_response(response)
 
-        except Exception as e:
-            print(f"\tMetric: {m} | Error: {e}")
+            except Exception as e:
+                print(f"\tMetric: {m} | Error: {e}")
