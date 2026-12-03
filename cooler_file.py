@@ -12,17 +12,15 @@ TILE_SIZE = 256
 
 
 class CoolFile:
-    filepath = ""
-    name = ""
-    is_multires = True
-    n_levels = 1
-    resolutions = []
-    sizes = []
-    chromosomes = {}
-
     def __init__(self, path: Path):
         self.filepath = path
         self.name = path.stem
+        self.is_multires: bool = True
+        self.n_levels: int = 1
+        self.resolutions: list[int] = []
+        self.sizes: list[int] = []
+        self.chromosomes: dict[str, int] = {}
+        self.cooler_files: list[cooler.Cooler] = []
         self.open(path)
 
     def open(self, filepath):
@@ -35,6 +33,7 @@ class CoolFile:
             self.sizes = [info['nbins']]
             chromosomes = c.chroms()[:]
             self.chromosomes = dict(zip(chromosomes["name"], chromosomes["length"]))
+            self.cooler_files = [c]
         else:
             with h5py.File(str(filepath), "r") as f:
                 self.is_multires = True
@@ -46,6 +45,7 @@ class CoolFile:
             for resolution in self.resolutions:
                 c: cooler.Cooler = cooler.Cooler(str(filepath) + "::/resolutions/" + str(resolution))
                 sizes.append(int(c.info['nbins']))
+                self.cooler_files.append(c)
             self.sizes = sizes
             c: cooler.Cooler = cooler.Cooler(str(filepath) + "::/resolutions/" + str(self.resolutions[0]))
             chromosomes = c.chroms()[:]
@@ -72,11 +72,7 @@ class CoolFile:
     def open_cooler(self, level):
         if level >= self.n_levels:
             raise HTTPException(status_code=404, detail=f"Attempted to open cooler with level out of bounds.")
-
-        if self.is_multires:
-            return cooler.Cooler(str(self.filepath) + "::resolutions/" + str(self.resolutions[level]))
-        else:
-            return cooler.Cooler(str(self.filepath))
+        return self.cooler_files[level]
 
     def create_tile(self, level, start_x, end_x, start_y, end_y, balanced=False):
         size = self.sizes[level]
