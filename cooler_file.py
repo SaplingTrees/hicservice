@@ -12,17 +12,14 @@ TILE_SIZE = 256
 
 
 class CoolFile:
-    filepath = ""
-    name = ""
-    is_multires = True
-    n_levels = 1
-    resolutions = []
-    sizes = []
-    chromosomes = {}
-
     def __init__(self, path: Path):
         self.filepath = path
         self.name = path.stem
+        self.is_multires = True
+        self.n_levels = 1
+        self.resolutions = []
+        self.sizes = []
+        self.chromosomes = {}
         self.open(path)
 
     def open(self, filepath):
