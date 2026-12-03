@@ -11,4 +11,6 @@ scipy<1.18
 scikit-learn
 iced
 playwright
+openpyxl
+pillow
 git+https://github.com/hiclib/pastis.git

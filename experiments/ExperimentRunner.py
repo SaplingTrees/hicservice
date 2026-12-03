@@ -13,6 +13,7 @@ from playwright.sync_api import (
 
 from metric_testing.experiment import run_experiment as run_metric_experiment
 from metrics.schemas import DatasetGraphRequest, LayoutParameters
+from experiments.ResultsExporter import export_results
 
 class BackendUnavailableError(Exception):
     """Raised when the backend server is not reachable."""
@@ -334,6 +335,8 @@ def run_experiment(config_path: str):
             context.close()
             browser.close()
             cleanup_empty_directory(experiment_directory)
+
+    export_results(experiment_directory)
 
     print("\nExperiment finished.")
     print(f"Results saved in: {experiment_directory}")
