@@ -10,8 +10,8 @@ requests then apply the stored result to the dense block returned by cooler:
   the requested tile are ever read.
 
 All additive deltas live in log2(IF + 1) space.  The one application rule is
-``expm1(log1p(raw) + delta)``, which is the exact inverse of the R code's
-``2 ** (log2(IF + 1) + adjustment) - 1`` without the precision loss near zero.
+``expm1(log1p(raw) + delta * ln(2))``, which is exactly the R code's
+``2 ** (log2(IF + 1) + adjustment) - 1`` rewritten to keep precision near zero.
 """
 
 from __future__ import annotations
@@ -110,12 +110,23 @@ def write_pixel_file(
         g.create_dataset("data", data=np.asarray(data, dtype=np.float32))
 
 
+_LN2 = float(np.log(2.0))
+
+
 def _apply_log1p(raw: np.ndarray, delta: np.ndarray) -> np.ndarray:
+    """Apply a delta stored in log2(IF + 1) space.
+
+    2 ** (log2(raw + 1) + delta) - 1
+      == expm1(log1p(raw) + delta * ln(2))
+
+    Using expm1/log1p keeps precision near zero, which matters because Hi-C
+    pixels are frequently 0 or 1.
+    """
     positive = raw > 0
     # Avoid log1p(-1)/log1p(NaN) warnings on padding and masked cells.
     safe = np.where(positive, raw, 0.0)
     out = np.asarray(
-        np.where(positive, np.expm1(np.log1p(safe) + delta), 0.0),
+        np.where(positive, np.expm1(np.log1p(safe) + delta * _LN2), 0.0),
         dtype=np.float64,
     )
     out[~np.isfinite(out)] = 0.0
