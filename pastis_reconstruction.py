@@ -4,6 +4,9 @@ from pastis.optimization.poisson_structure import estimate_X as poisson_estimate
 
 import numpy as np
 
+SUPPORTED_TYPES = ("mds", "poisson")
+
+
 def reconstruct_3d(matrix: np.array, type: str) -> list[list[float]]:
     match type:
         case "mds":

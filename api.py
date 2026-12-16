@@ -8,7 +8,8 @@ from gzip import compress
 from fastapi import Response, Depends, HTTPException, Request, UploadFile, File
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from graph_layouting import compute_graph_layout
-from pastis_reconstruction import reconstruct_3d
+from job_manager import JobManager
+from pastis_reconstruction import SUPPORTED_TYPES, reconstruct_3d
 from upload_security import (
     assert_stored_outside_webroot,
     check_declared_size,
@@ -23,7 +24,21 @@ def create_api(app, settings: Settings, data_manager: DataManager, storage_manag
     assert_stored_outside_webroot(app, [settings.data_dir, settings.temp_data_dir])
     discard_stale_uploads([settings.data_dir, settings.temp_data_dir])
 
+    jobs = JobManager(workers=settings.job_workers, ttl_seconds=settings.job_ttl_seconds)
+
     security = HTTPBearer(auto_error=False)
+
+    def completed_snapshot(identifier: str, result):
+        return {"job_id": None, "identifier": identifier, "status": "done", "result": result}
+
+    def get_authorized_job(job_id: str, group):
+        snapshot = jobs.get(job_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="No such job.")
+        # Same visibility rule as the dataset endpoints, so a job id is no way around a
+        # dataset that belongs to another group.
+        data_manager.get_dataset(snapshot["identifier"], group)
+        return snapshot
 
     def matrix_response(tile, request: Request):
         """
@@ -186,4 +201,58 @@ def create_api(app, settings: Settings, data_manager: DataManager, storage_manag
         if (settings.use_storage):
             storage_manager.store_reconstruction(reconstruction, identifier, level, type, start, end, balanced)
         return reconstruction
+
+    # Long-running computations are submitted with POST, which answers immediately with a
+    # job snapshot; the client polls the matching /jobs/{job_id} endpoint. A request that
+    # stayed open for the whole computation would hit the reverse proxy's timeout (504).
+    # The GET endpoints above stay synchronous for older clients.
+
+    @app.post("/graph/{identifier}/level/{level}/type/{type}/position/{start}/{end}/balanced/{balanced}")
+    def start_graph_layout(response: Response, identifier: str, level: int, type: str, start: int, end: int, balanced: bool, infer_distances: bool=True, freq_filter: float=0, dist_filter: float = -1, close_weight: int = 3, group=Depends(authenticate)):
+        dataset = data_manager.get_dataset(identifier, group)
+        if settings.use_storage and storage_manager.graph_exists(identifier, level, type, start, end, balanced, infer_distances, freq_filter, dist_filter, close_weight):
+            return completed_snapshot(identifier, storage_manager.load_graph(identifier, level, type, start, end, balanced, infer_distances, freq_filter, dist_filter, close_weight))
+
+        def task():
+            matrix = dataset.get_region_pos(level, start, end, start, end, balanced)
+            positions = compute_graph_layout(matrix, type, infer_distances=infer_distances, freq_filter=freq_filter, dist_filter=(None if dist_filter <= 0 else dist_filter), mod_weight=close_weight)
+            result = [[key, pos[0], pos[1]] for key, pos in positions.items()]
+            if settings.use_storage:
+                storage_manager.store_graph(result, identifier, level, type, start, end, balanced, infer_distances, freq_filter, dist_filter, close_weight)
+            return result
+
+        key = ("graph", identifier, level, type, start, end, bool(balanced), bool(infer_distances), float(freq_filter), float(dist_filter), float(close_weight))
+        snapshot, _ = jobs.submit(key, identifier, task)
+        if snapshot["status"] in ("queued", "running"):
+            response.status_code = 202
+        return snapshot
+
+    @app.get("/graph/jobs/{job_id}")
+    def get_graph_job(job_id: str, group=Depends(authenticate)):
+        return get_authorized_job(job_id, group)
+
+    @app.post("/reconstruct/{identifier}/level/{level}/type/{type}/position/{start}/{end}/balanced/{balanced}")
+    def start_reconstruction(response: Response, identifier: str, level: int, type: str, start: int, end: int, balanced: bool, group=Depends(authenticate)):
+        dataset = data_manager.get_dataset(identifier, group)
+        if type not in SUPPORTED_TYPES:
+            raise HTTPException(status_code=400, detail=f"Reconstruction type {type} not supported.")
+        if settings.use_storage and storage_manager.reconstruction_exists(identifier, level, type, start, end, balanced):
+            return completed_snapshot(identifier, storage_manager.load_reconstruction(identifier, level, type, start, end, balanced))
+
+        def task():
+            matrix = dataset.get_region_pos(level, start, end, start, end, balanced)
+            reconstruction = reconstruct_3d(matrix, type)
+            if settings.use_storage:
+                storage_manager.store_reconstruction(reconstruction, identifier, level, type, start, end, balanced)
+            return reconstruction
+
+        key = ("reconstruct", identifier, level, type, start, end, bool(balanced))
+        snapshot, _ = jobs.submit(key, identifier, task)
+        if snapshot["status"] in ("queued", "running"):
+            response.status_code = 202
+        return snapshot
+
+    @app.get("/reconstruct/jobs/{job_id}")
+    def get_reconstruction_job(job_id: str, group=Depends(authenticate)):
+        return get_authorized_job(job_id, group)
 
