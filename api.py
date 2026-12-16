@@ -162,20 +162,9 @@ def create_api(app, settings: Settings, data_manager: DataManager, storage_manag
         return matrix_response(tile, request)
     
     @app.get("/chromosomes/{identifier}")
-    def fetch_chromosome_annotations(identifier: str, level: int = 0, round: bool = False, group=Depends(authenticate)):
+    def fetch_chromosome_annotations(identifier: str, level: int = 0, group=Depends(authenticate)):
         dataset = data_manager.get_dataset(identifier, group)
-
-        chrom_sizes = dataset.get_chromosome_annotations(level, round);
-        res = dataset.resolutions[level]
-        result = []
-        total = 0
-
-        for i, (name, size) in enumerate(chrom_sizes):
-            start = total if i == 0 else total + res
-            end = total + size
-            result.append((name, start, end))
-            total = end
-        return result
+        return dataset.get_chromosome_annotations(level)
 
     @app.get("/graph/{identifier}/level/{level}/type/{type}/position/{start}/{end}/balanced/{balanced}")
     def calculate_graph_layout(identifier: str, level: int, type: str, start: int, end: int, balanced: bool, infer_distances: bool=True, freq_filter: float=0, dist_filter: float = -1, close_weight: int = 3, group=Depends(authenticate)):

@@ -65,10 +65,29 @@ class CoolFile:
         for level in range(self.n_levels):
             self.get_region_pos(level, 0, 16, 0, 16, balanced=False)
 
-    def get_chromosome_annotations(self, level: int = 0, round: bool = False):
+    def get_chromosome_annotations(self, level: int = 0):
+        """
+        Cumulative base-pair ranges of the chromosomes as the cooler lays them out.
+
+        Cooler stores ceil(size / resolution) bins for each chromosome, so the
+        cumulative matrix offsets are built from rounded-up chromosome sizes.
+        Annotation ranges are inclusive of their endpoints, so a chromosome's end
+        is the start of its own last bin; the next chromosome starts at the
+        following bin, keeping the regions from overlapping.
+        """
         c = self.open_cooler(level)
         res = self.resolutions[level]
-        return [(chromosome, size if not round else math.ceil(size / res) * res) for chromosome, size in c.chromsizes.items()]
+        result = []
+        bin_offset = 0
+        for chromosome, size in c.chromsizes.items():
+            bins = math.ceil(size / res)
+            if bins <= 0:
+                continue
+            start = bin_offset * res
+            bin_offset += bins
+            end = (bin_offset - 1) * res
+            result.append((chromosome, start, end))
+        return result
 
     def open_cooler(self, level):
         if level >= self.n_levels:
@@ -123,6 +142,8 @@ class CoolFile:
         if level >= self.n_levels:
             raise ValueError(f"Attempted to fetch tile from level out of bounds.")
 
+        # end_x/end_y are inclusive bin indices, matching annotation ranges whose end
+        # is the position of their last bin.
         return self.create_tile(level, start_x, end_x + 1, start_y, end_y + 1, balanced)
 
     def get_region(self, level, region_start_x, region_end_x, region_start_y, region_end_y, balanced=False):
